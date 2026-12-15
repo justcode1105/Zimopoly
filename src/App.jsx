@@ -503,39 +503,72 @@ function PropertyDetails({ tile, state, legalActions, actorId, onAct, onClose })
   const streetRents = tile.type === 'property' ? tile.rent : null
   const rankRent = tile.type === 'rank' ? [25, 50, 100, 200] : null
   const mortgage = deed && tile.price ? mortgageValue(tile) : null
+  const rentRows = streetRents
+    ? [
+      { label: 'Base rent', value: `$${streetRents[0]}` },
+      { label: 'Full street', value: `$${streetRents[0] * (state.rules.doubleRentOnSet ? 2 : 1)}` },
+      ...streetRents.slice(1, 5).map((rent, index) => ({
+        label: `${index + 1} ${index === 0 ? 'house' : 'houses'}`,
+        value: `$${rent}`,
+      })),
+      { label: 'Hotel', value: `$${streetRents[5]}` },
+    ]
+    : rankRent
+      ? rankRent.map((rent, index) => ({
+        label: `${index + 1} ${index === 0 ? 'rank' : 'ranks'}`,
+        value: `$${rent}`,
+      }))
+      : tile.type === 'utility'
+        ? [
+          { label: '1 utility', value: '4× dice roll' },
+          { label: 'Both utilities', value: '10× dice roll' },
+        ]
+        : []
+  const category = tile.type === 'property'
+    ? `${tile.group} neighbourhood`
+    : tile.type === 'rank'
+      ? 'Transport link'
+      : tile.type === 'utility'
+        ? 'Essential service'
+        : 'Board space'
+  const accentColor = groupColor ?? (tile.type === 'rank' ? '#d9a83b' : tile.type === 'utility' ? '#3d8b7b' : '#a92f45')
 
   return (
     <div className="sheet-backdrop" role="presentation" onClick={onClose}>
-      <article className="property-sheet" role="dialog" aria-modal="true" aria-label={`${tile.name} property card`} onClick={(event) => event.stopPropagation()}>
+      <article className="property-sheet deed-sheet" role="dialog" aria-modal="true" aria-label={`${tile.name} property card`} onClick={(event) => event.stopPropagation()}>
         <div className="sheet-grip" />
-        {groupColor && <div className="sheet-group" style={{ background: groupColor }} />}
-        <h2>{tile.name}</h2>
+        <div className="deed-topline">
+          <span className="deed-mark">Z</span>
+          <span>Zimbabwe property ledger</span>
+          <span className="deed-index">DEED {String(tile.id + 1).padStart(2, '0')}</span>
+        </div>
+        <div className="deed-heading">
+          <span className="deed-accent" style={{ background: accentColor }} />
+          <div className="deed-heading-copy">
+            <span className="deed-category">{category}</span>
+            <h2>{tile.name}</h2>
+          </div>
+        </div>
         {owner && <p className="owner-label">Owned by {owner.name}{deed.mortgaged ? ' · Mortgaged' : ''}</p>}
-        {tile.type === 'property' && streetRents && (
-          <div className="rent-table">
-            <div><span>Rent</span><strong>${streetRents[0]}</strong></div>
-            <div><span>Rent with full street</span><strong>${streetRents[0] * (state.rules.doubleRentOnSet ? 2 : 1)}</strong></div>
-            {streetRents.slice(1, 5).map((rent, index) => (
-              <div key={index}><span>{index + 1} {index === 0 ? 'house' : 'houses'}</span><strong>${rent}</strong></div>
-            ))}
-            <div><span>Rent with hotel</span><strong>${streetRents[5]}</strong></div>
-            <div><span>Mortgage value</span><strong>${mortgage}</strong></div>
+        {rentRows.length > 0 && (
+          <>
+            <div className="deed-section-heading">
+              <h3>Rent schedule</h3>
+              <span>Collected on arrival</span>
+            </div>
+            <div className="rent-table deed-rents">
+              {rentRows.map(({ label, value }) => (
+                <div className="deed-rent" key={label}><span>{label}</span><strong>{value}</strong></div>
+              ))}
+            </div>
+          </>
+        )}
+        {(tile.price || mortgage !== null) && (
+          <div className="deed-stats">
+            {tile.price && <div className="deed-value deed-buy"><span>Purchase price</span><strong>${tile.price}</strong></div>}
+            {mortgage !== null && <div className="deed-value deed-mortgage"><span>Mortgage value</span><strong>${mortgage}</strong></div>}
           </div>
         )}
-        {tile.type === 'rank' && rankRent && (
-          <div className="rent-table">
-            {rankRent.map((rent, index) => <div key={rent}><span>{index + 1} {index === 0 ? 'rank' : 'ranks'}</span><strong>${rent}</strong></div>)}
-            <div><span>Mortgage value</span><strong>${mortgage}</strong></div>
-          </div>
-        )}
-        {tile.type === 'utility' && (
-          <div className="rent-table">
-            <div><span>Rent with 1 utility</span><strong>4× dice roll</strong></div>
-            <div><span>Rent with both utilities</span><strong>10× dice roll</strong></div>
-            <div><span>Mortgage value</span><strong>${mortgage}</strong></div>
-          </div>
-        )}
-        {tile.price && <div className="card-price"><span>Buying price</span><strong>${tile.price}</strong></div>}
         {deed && deed.owner === actorId && (
           <div className="sheet-actions">
             {action('BUILD') && <button type="button" onClick={() => onAct({ type: 'BUILD', tileId: tile.id })}>
